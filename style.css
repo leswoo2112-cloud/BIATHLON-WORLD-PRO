@@ -1,0 +1,112 @@
+  .stat-value { font-size: 1.6rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--blue); font-size: .78rem; background: #101d2d; }
+  /* Live game canvas and overlays */
+  .viewport {
+    position: relative; isolation: isolate; width: 100%;
+    height: max(320px, calc(100vh - var(--header) - var(--footer)));
+    height: max(320px, calc(100dvh - var(--header) - var(--footer)));
+    background: linear-gradient(#6b8da9, #d7e7f1 70%); overflow: hidden;
+  }
+  #game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline-offset: -3px; }
+  .hud { position: absolute; z-index: 5; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .hud button { pointer-events: auto; }
+  .hud-top { position: absolute; top: 14px; left: max(14px, var(--safe-left)); display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: var(--glass); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+  #hud-location { font-weight: 850; }
+  #hud-clock, #hud-weather { color: var(--muted); font-size: .8rem; }
+  #race-hud {
+    position: absolute; top: 75px; left: max(14px, var(--safe-left));
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px;
+    width: min(310px, calc(100% - 28px)); padding: 14px; background: var(--glass);
+    border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 10px;
+  }
+  #race-hud > span { color: var(--muted); font-size: .75rem; }
+  #race-hud output { display: block; color: var(--text); font-size: 1.35rem; font-weight: 900; }
+  #race-hud label, #hud-stamina { grid-column: 1 / -1; }
+  #race-hud label { color: var(--muted); font-size: .72rem; letter-spacing: .08em; }
+  #hud-stamina::-webkit-progress-value { background: linear-gradient(90deg, #198a64, #86e1b7); }
+  #hud-stamina::-moz-progress-bar { background: linear-gradient(90deg, #198a64, #86e1b7); }
+  #minimap { position: absolute; right: max(14px, var(--safe-right)); bottom: calc(74px + var(--safe-bottom)); width: clamp(108px, 15vw, 190px); aspect-ratio: 1; overflow: hidden; border: 1px solid #a3c9ee55; border-radius: 15px; background: #0b1728bb; box-shadow: var(--shadow); }
+  #minimap:empty { display: none; }
+  #minimap > canvas, #minimap > svg { width: 100%; height: 100%; }
+  #interaction-prompt { position: absolute; bottom: 22%; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 12px 18px; border: 1px solid var(--line); border-radius: 9px; background: var(--glass); text-align: center; overflow-wrap: anywhere; }
+  .hud-actions { position: absolute; right: max(14px, var(--safe-right)); bottom: calc(14px + var(--safe-bottom)); display: flex; gap: 7px; }
+  .hud-actions button { background: var(--glass); font-size: .8rem; }
+  /* Mobile controls: JS toggles the hidden attribute. */
+  .touch-controls {
+    position: absolute; inset: 0; z-index: 8; pointer-events: none;
+    --touch-size: clamp(44px, 10vw, 64px); --touch-gap: 7px;
+    --touch-left: max(14px, var(--safe-left)); --touch-right: max(14px, var(--safe-right));
+    --touch-bottom: calc(76px + var(--safe-bottom));
+  }
+  .touch-controls button { pointer-events: auto; touch-action: none; user-select: none; position: absolute; width: var(--touch-size); height: var(--touch-size); min-height: 0; padding: 0; border-radius: 50%; background: #12253cbb; border-color: #a4c8e966; font-size: .8rem; }
+  .touch-controls button:active, .touch-controls button[data-pressed='true'] { background: #306b98; border-color: var(--blue); }
+  .touch-controls [data-input='left'] { left: var(--touch-left); bottom: calc(var(--touch-bottom) + var(--touch-size) + var(--touch-gap)); }
+  .touch-controls [data-input='right'] { left: calc(var(--touch-left) + 2 * (var(--touch-size) + var(--touch-gap))); bottom: calc(var(--touch-bottom) + var(--touch-size) + var(--touch-gap)); }
+  .touch-controls [data-input='forward'] { left: calc(var(--touch-left) + var(--touch-size) + var(--touch-gap)); bottom: calc(var(--touch-bottom) + 2 * (var(--touch-size) + var(--touch-gap))); }
+  .touch-controls [data-input='back'] { left: calc(var(--touch-left) + var(--touch-size) + var(--touch-gap)); bottom: var(--touch-bottom); }
+  .touch-controls [data-input='boost'] { right: var(--touch-right); bottom: var(--touch-bottom); }
+  .touch-controls [data-input='interact'] { right: var(--touch-right); bottom: calc(var(--touch-bottom) + var(--touch-size) + var(--touch-gap)); }
+  .viewport:has(.touch-controls:not([hidden])) #minimap { bottom: auto; top: 14px; width: min(120px, 24vw); }
+  .viewport:has(.touch-controls:not([hidden])) #interaction-prompt { bottom: auto; top: 48%; }
+  /* Dialogs, loading and notifications */
+  #game-dialog { width: min(720px, calc(100% - 24px)); max-width: none; max-height: 88dvh; padding: 0; color: var(--text); border: 1px solid var(--line); border-radius: 18px; background: #101d2d; box-shadow: 0 30px 100px #0009; overflow: auto; }
+  #game-dialog:not([open]) { display: none; }
+  #game-dialog::backdrop { background: #030812c9; }
+  .dialog-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: #142337; border-bottom: 1px solid var(--line); }
+  .dialog-header button { font-size: 1.3rem; line-height: 1; }
+  #dialog-content { padding: 20px; display: grid; gap: 12px; overflow-wrap: anywhere; }
+  .loading-overlay { position: fixed; z-index: 100; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; background: radial-gradient(ellipse at 50% 35%, #203f5e, #070e19 70%); }
+  .loading-overlay strong { font-size: clamp(1.5rem, 5vw, 3rem); font-style: italic; font-weight: 950; }
+  #loading-progress { width: min(72vw, 440px); height: 9px; }
+  #loading-message { color: var(--muted); }
+  .toast-region { position: fixed; z-index: 90; right: max(16px, var(--safe-right)); top: calc(var(--header) + 12px); width: min(360px, calc(100% - 32px)); display: grid; gap: 8px; pointer-events: none; }
+  .toast-region > * { padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 10px; background: #142337; color: var(--text); box-shadow: var(--shadow); overflow-wrap: anywhere; }
+  .toast-region > [data-type='error'] { border-left-color: var(--red); }
+  .toast-region > [data-type='success'] { border-left-color: var(--green); }
+}
+
+@layer responsive {
+  @media (max-width: 700px) {
+    :root { --header: 60px; --footer: 48px; }
+    .topbar { padding: 8px 12px; gap: 8px; }
+    .brand, .topbar-actions { gap: 7px; }
+    .brand-mark { width: 40px; height: 38px; }
+    .brand small { letter-spacing: .04em; font-size: .59rem; }
+    .topbar-actions button { padding: .45rem .6rem; font-size: .75rem; }
+    #connection-status { font-size: .67rem; }
+    .hero { min-height: 350px; gap: 12px; border-radius: 14px; }
+    .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .mode-card-button { padding: 12px; min-height: 146px; }
+    .mode-name { font-size: 1rem; }
+    .footer { flex-wrap: wrap; padding: 8px 14px calc(8px + var(--safe-bottom)); gap: 3px; }
+    .hud-top { top: 8px; left: 8px; gap: 7px; padding: 7px 9px; font-size: .82rem; }
+    #race-hud { top: 52px; left: 8px; width: min(250px, calc(100% - 16px)); padding: 9px; gap: 5px 10px; }
+    #race-hud output { font-size: 1.05rem; }
+    .hud-actions { right: 8px; }
+    .hud-actions button { padding: .5rem .65rem; }
+    #dialog-content { padding: 14px; }
+  }
+  @media (max-width: 360px) {
+    .mode-grid { grid-template-columns: 1fr; }
+    .brand strong { font-size: .7rem; }
+    .brand-mark { display: none; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+    :root { --header: 52px; --footer: 38px; }
+    .viewport { min-height: 300px; }
+    .touch-controls { --touch-size: 44px; --touch-gap: 5px; --touch-bottom: calc(12px + var(--safe-bottom)); }
+    .hud-actions { bottom: auto; top: 8px; }
+    .viewport:has(.touch-controls:not([hidden])) #minimap { top: 64px; }
+    #race-hud { top: 52px; width: 205px; padding: 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+}
+
+/* The embedded photograph replaces the decorative fallback mountains. */
+@layer components { .hero::before, .hero::after { opacity: 0; } }
