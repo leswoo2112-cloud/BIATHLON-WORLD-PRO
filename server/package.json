@@ -1,0 +1,43 @@
+
+{
+  "name": "biathlon-world-pro-server",
+  "version": "0.8.0",
+  "description": "BIATHLON WORLD PRO Online Multiplayer Server",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": "^22.21.0 || ^24.10.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env index.js",
+    "dev": "node --watch --env-file-if-exists=.env index.js",
+    "production": "node --env-file-if-exists=.env index.js",
+    "check": "node --check index.js && node --check rooms.js && node --check sync.js && node --check persistence.js && node --check ai.js",
+    "test": "node --test",
+    "test:watch": "node --test --watch",
+    "validate": "npm run check && npm test",
+    "security": "npm audit --omit=dev",
+    "dependencies:check": "npm outdated",
+    "install:production": "npm ci --omit=dev"
+  },
+  "dependencies": {
+    "ws": "8.23.2"
+  },
+  "keywords": [
+    "biathlon-world-pro",
+    "bwp",
+    "winter-sports",
+    "ski-racing",
+    "multiplayer",
+    "websocket",
+    "online-game",
+    "career-mode",
+    "private-rooms",
+    "friends-racing",
+    "cross-platform",
+    "fictional-athletes"
+  ]
+}
