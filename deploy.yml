@@ -1,0 +1,477 @@
+
+# ==================================================
+# BIATHLON WORLD PRO
+# FILE 05 / 37 - deploy.yml
+# ADVANCED AUTOMATIC DEPLOYMENT SYSTEM
+# VERSION 0.1.0
+# ==================================================
+
+name: BIATHLON WORLD PRO Deployment
+
+# ==================================================
+# 01. WORKFLOW TRIGGERS
+# ==================================================
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+# ==================================================
+# 02. SECURITY PERMISSIONS
+# ==================================================
+
+permissions:
+  contents: read
+
+# ==================================================
+# 03. DEPLOYMENT CONCURRENCY
+# ==================================================
+
+concurrency:
+  group: bwp-github-pages
+  cancel-in-progress: false
+
+# ==================================================
+# 04. GLOBAL CONFIGURATION
+# ==================================================
+
+env:
+  NODE_VERSION: '22'
+  BUILD_DIRECTORY: dist
+  CI: 'true'
+
+# ==================================================
+# 05. BUILD JOB
+# ==================================================
+
+jobs:
+
+  build:
+
+    name: Build BIATHLON WORLD PRO
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+      pages: read
+
+    steps:
+
+      # ============================================
+      # STEP 01. DOWNLOAD PROJECT
+      # ============================================
+
+      - name: Checkout project
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # ============================================
+      # STEP 02. CONFIGURE NODE.JS
+      # ============================================
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      # ============================================
+      # STEP 03. SYSTEM INFORMATION
+      # ============================================
+
+      - name: Check development environment
+        shell: bash
+        run: |
+          echo "=================================="
+          echo "BIATHLON WORLD PRO"
+          echo "BUILD ENVIRONMENT"
+          echo "=================================="
+
+          echo "Node.js version:"
+          node --version
+
+          echo "NPM version:"
+          npm --version
+
+          echo "Operating system:"
+          uname -a
+
+          echo "Project directory:"
+          pwd
+
+      # ============================================
+      # STEP 04. CHECK REQUIRED FILES
+      # ============================================
+
+      - name: Validate project structure
+        shell: bash
+        run: |
+          required_files=(
+            "index.html"
+            "style.css"
+            "package.json"
+            "vite.config.js"
+            "core/main.js"
+          )
+
+          missing=0
+
+          for file in "${required_files[@]}"; do
+
+            if [ -f "$file" ]; then
+              echo "FOUND: $file"
+            else
+              echo "::error file=$file::Required game file is missing"
+              missing=1
+            fi
+
+          done
+
+          if [ "$missing" -ne 0 ]; then
+            echo "Project is not ready for deployment."
+            exit 1
+          fi
+
+          echo "Project structure validation completed."
+
+      # ============================================
+      # STEP 05. VALIDATE PACKAGE.JSON
+      # ============================================
+
+      - name: Validate package configuration
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+
+          const pkg = JSON.parse(
+            fs.readFileSync('package.json', 'utf8')
+          );
+
+          if (!pkg.scripts?.build) {
+            throw new Error('Build script is missing');
+          }
+
+          if (!pkg.dependencies?.three) {
+            throw new Error('Three.js is missing');
+          }
+
+          if (!pkg.dependencies?.['@dimforge/rapier3d-compat']) {
+            throw new Error('Rapier physics engine is missing');
+          }
+
+          if (!pkg.devDependencies?.vite) {
+            throw new Error('Vite is missing');
+          }
+
+          console.log('Project:', pkg.name);
+          console.log('Version:', pkg.version);
+          console.log('Package validation completed.');
+          NODE
+
+      # ============================================
+      # STEP 06. RESTORE DEPENDENCY CACHE
+      # ============================================
+
+      - name: Restore npm cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-bwp-npm-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-bwp-npm-
+
+      # ============================================
+      # STEP 07. INSTALL GAME DEPENDENCIES
+      # ============================================
+
+      - name: Install game dependencies
+        shell: bash
+        run: |
+          echo "Installing game libraries..."
+
+          if [ -f package-lock.json ]; then
+
+            echo "Installing locked dependencies."
+
+            npm ci \
+              --include=dev \
+              --no-audit \
+              --no-fund
+
+          else
+
+            echo "Lockfile not found."
+
+            npm install \
+              --include=dev \
+              --no-audit \
+              --no-fund
+
+          fi
+
+          echo "Dependency installation completed."
+
+      # ============================================
+      # STEP 08. CONFIGURE GITHUB PAGES
+      # ============================================
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      # ============================================
+      # STEP 09. PRODUCTION BUILD
+      # ============================================
+
+      - name: Build production game
+        shell: bash
+        env:
+          NODE_ENV: production
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          echo "=================================="
+          echo "BUILDING BIATHLON WORLD PRO"
+          echo "=================================="
+
+          npm run build
+
+          echo "Production build completed."
+
+      # ============================================
+      # STEP 10. VERIFY BUILD OUTPUT
+      # ============================================
+
+      - name: Verify game build
+        shell: bash
+        run: |
+          if [ ! -d "$BUILD_DIRECTORY" ]; then
+            echo "::error::Build directory does not exist"
+            exit 1
+          fi
+
+          if [ ! -f "$BUILD_DIRECTORY/index.html" ]; then
+            echo "::error::Built index.html is missing"
+            exit 1
+          fi
+
+          if ! find "$BUILD_DIRECTORY" \
+            -type f -name "*.js" \
+            -print -quit | grep -q .; then
+
+            echo "::error::Game JavaScript bundle is missing"
+            exit 1
+          fi
+
+          echo "Build output verification completed."
+
+      # ============================================
+      # STEP 11. STATIC HOSTING CONFIGURATION
+      # ============================================
+
+      - name: Prepare static hosting
+        shell: bash
+        run: |
+          touch "$BUILD_DIRECTORY/.nojekyll"
+
+          echo "Static hosting configuration completed."
+
+      # ============================================
+      # STEP 12. CHECK PRIVATE FILES
+      # ============================================
+
+      - name: Check deployment security
+        shell: bash
+        run: |
+          private_files=$(find "$BUILD_DIRECTORY" \
+            -type f \
+            \( \
+              -name ".env" \
+              -o -name ".env.*" \
+              -o -name "*.pem" \
+              -o -name "*.key" \
+              -o -name "*.sqlite" \
+              -o -name "*.db" \
+            \))
+
+          if [ -n "$private_files" ]; then
+            echo "::error::Private files detected in build"
+            printf '%s\n' "$private_files"
+            exit 1
+          fi
+
+          if [ -d "$BUILD_DIRECTORY/server" ]; then
+            echo "::error::Server directory detected in build"
+            exit 1
+          fi
+
+          echo "Basic deployment security checks passed."
+
+      # ============================================
+      # STEP 13. BUILD STATISTICS
+      # ============================================
+
+      - name: Generate build statistics
+        shell: bash
+        run: |
+          total_size=$(du -sh "$BUILD_DIRECTORY" | cut -f1)
+
+          total_files=$(find "$BUILD_DIRECTORY" \
+            -type f | wc -l)
+
+          js_files=$(find "$BUILD_DIRECTORY" \
+            -type f -name "*.js" | wc -l)
+
+          css_files=$(find "$BUILD_DIRECTORY" \
+            -type f -name "*.css" | wc -l)
+
+          echo "=================================="
+          echo "BUILD STATISTICS"
+          echo "=================================="
+
+          echo "Total size: $total_size"
+          echo "Total files: $total_files"
+          echo "JavaScript files: $js_files"
+          echo "CSS files: $css_files"
+
+          {
+            echo "## BIATHLON WORLD PRO Build"
+            echo ""
+            echo "| Category | Result |"
+            echo "|---|---|"
+            echo "| Build status | Success |"
+            echo "| Total size | $total_size |"
+            echo "| Total files | $total_files |"
+            echo "| JavaScript files | $js_files |"
+            echo "| CSS files | $css_files |"
+            echo "| Edition | TEAM BETA |"
+            echo "| Version | 0.1.0 |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # ============================================
+      # STEP 14. UPLOAD PRODUCTION GAME
+      # ============================================
+
+      - name: Upload production game
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./dist
+
+      # ============================================
+      # STEP 15. BUILD FAILURE HANDLER
+      # ============================================
+
+      - name: Report build failure
+        if: failure()
+        shell: bash
+        run: |
+          echo "::error::BIATHLON WORLD PRO build failed."
+
+          {
+            echo "## Game Build Failed"
+            echo ""
+            echo "Check the Actions logs."
+            echo ""
+            echo "- Project file paths"
+            echo "- JavaScript imports"
+            echo "- Dependency versions"
+            echo "- Vite configuration"
+            echo "- Node.js compatibility"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ==================================================
+  # 06. DEPLOYMENT JOB
+  # ==================================================
+
+  deploy:
+
+    name: Deploy BIATHLON WORLD PRO
+
+    needs: build
+
+    if: github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+
+      # ============================================
+      # STEP 01. DEPLOY TO GITHUB PAGES
+      # ============================================
+
+      - name: Deploy game
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      # ============================================
+      # STEP 02. DEPLOYMENT REPORT
+      # ============================================
+
+      - name: Deployment completed
+        shell: bash
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          echo "=================================="
+          echo "BIATHLON WORLD PRO"
+          echo "DEPLOYMENT SUCCESS"
+          echo "=================================="
+
+          echo "Game URL: $PAGE_URL"
+
+          {
+            echo "## Deployment Successful"
+            echo ""
+            echo "### BIATHLON WORLD PRO"
+            echo ""
+            echo "TEAM BETA EDITION"
+            echo ""
+            echo "[PLAY GAME]($PAGE_URL)"
+            echo ""
+            echo "| Platform | Target |"
+            echo "|---|---|"
+            echo "| PC | Web Browser |"
+            echo "| Laptop | Web Browser |"
+            echo "| Tablet | Web Browser |"
+            echo "| Smartphone | Web Browser |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # ============================================
+      # STEP 03. DEPLOYMENT FAILURE HANDLER
+      # ============================================
+
+      - name: Report deployment failure
+        if: failure()
+        shell: bash
+        run: |
+          echo "::error::GitHub Pages deployment failed."
+
+          {
+            echo "## Deployment Failed"
+            echo ""
+            echo "Check GitHub Pages configuration."
+            echo "Check repository Actions permissions."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+# ==================================================
+# BIATHLON WORLD PRO
+# END OF FILE 05 / 37
+# ==================================================
