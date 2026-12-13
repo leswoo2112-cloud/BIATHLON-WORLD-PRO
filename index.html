@@ -1,29 +1,27 @@
-
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101b2c">
+  <meta name="theme-color" content="#101e30">
   <meta name="description" content="BIATHLON WORLD PRO — 3D 겨울 스포츠 커리어 게임">
   <title>BIATHLON WORLD PRO</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문으로 이동</a>
-  <noscript>게임을 실행하려면 브라우저에서 JavaScript를 활성화해 주세요.</noscript>
-
-  <div id="app" class="app-shell">
+  <noscript>게임 실행에는 JavaScript가 필요합니다.</noscript>
+  <div id="app" class="app-shell" data-screen="menu" data-phase="idle">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">BWP</span>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">BWP</span>
         <div><strong>BIATHLON WORLD PRO</strong><small>TEAM BETA · 0.1</small></div>
       </div>
       <div class="topbar-actions">
-        <span id="connection-status" role="status">오프라인</span>
+        <span id="connection-status" role="status">서버 미연결</span>
         <button type="button" data-action="settings" disabled>설정</button>
       </div>
     </header>
-
     <main id="main-content" tabindex="-1">
       <section id="screen-menu" class="screen screen-menu" aria-labelledby="menu-title">
         <div class="hero">
@@ -33,8 +31,9 @@
           <div class="hero-actions">
             <button type="button" data-action="new-career" disabled>새 선수 인생</button>
             <button type="button" data-action="continue" disabled>이어하기</button>
+            <button type="button" data-action="quick-race" disabled>빠른 경기</button>
           </div>
-          <p id="boot-status" role="status">게임 모듈을 준비하는 중입니다.</p>
+          <p id="boot-status" role="status">게임 모듈 연결 대기 중</p>
         </div>
         <nav class="mode-nav" aria-label="게임 모드 분류">
           <button type="button" data-category="all" aria-pressed="true" disabled>전체</button>
@@ -45,92 +44,173 @@
           <button type="button" data-category="sandbox" aria-pressed="false" disabled>자유생활</button>
         </nav>
         <section aria-labelledby="modes-title">
-          <h2 id="modes-title">게임 모드</h2>
+          <h2 id="modes-title">게임 모드 <small>28 MODES</small></h2>
           <div id="mode-grid" class="mode-grid"></div>
+          <template id="mode-card-template">
+            <article class="mode-card">
+              <button type="button" class="mode-card-button" data-action="select-mode" disabled>
+                <span class="mode-category"></span>
+                <strong class="mode-name"></strong>
+                <span class="mode-description"></span>
+                <span class="mode-availability">준비 중</span>
+              </button>
+            </article>
+          </template>
+          <noscript>게임 모드 목록은 게임 모듈에서 표시됩니다.</noscript>
         </section>
         <aside id="career-preview" aria-label="커리어 정보" hidden></aside>
         <aside id="news-preview" aria-label="게임 속 스포츠 뉴스" hidden></aside>
       </section>
-
       <section id="screen-setup" class="screen" aria-labelledby="setup-title" hidden>
         <h2 id="setup-title">게임 설정</h2>
         <div id="setup-content"></div>
         <button type="button" data-action="menu">메인 메뉴</button>
       </section>
-
       <section id="screen-world" class="screen screen-world" aria-label="3D 게임 세계" hidden>
         <div id="viewport" class="viewport">
-          <canvas id="game-canvas" tabindex="0" aria-label="3D 겨울 스포츠 게임 화면"></canvas>
+          <canvas id="game-canvas" tabindex="0" aria-label="3D 겨울 스포츠 경기 화면"></canvas>
           <div id="hud" class="hud">
             <div class="hud-top">
               <span id="hud-location">선수촌</span>
               <time id="hud-clock">08:00</time>
-              <span id="hud-weather">맑음</span>
+              <span id="hud-weather">—</span>
             </div>
-            <div id="race-hud" hidden>
+            <section id="race-hud" class="race-hud" aria-label="경기 기록" hidden>
               <span>순위 <output id="hud-rank">—</output></span>
-              <span>기록 <output id="hud-time">00:00.0</output></span>
+              <span>시간 <output id="hud-time">00:00.0</output></span>
               <span>속도 <output id="hud-speed">0.0</output> km/h</span>
-              <span>구간 <output id="hud-lap">—</output></span>
+              <span>랩 <output id="hud-lap">—</output></span>
+              <span>시간 차 <output id="hud-gap">—</output></span>
+              <span>기술 <output id="hud-technique">—</output></span>
+              <span>가상 심박수 <output id="hud-heart-rate">—</output> BPM</span>
+              <span>남은 거리 <output id="hud-distance">—</output></span>
               <label for="hud-stamina">게임 스태미나</label>
               <progress id="hud-stamina" max="100" value="100">100%</progress>
-            </div>
+            </section>
+            <aside id="leaderboard" class="leaderboard" aria-label="실시간 순위표" hidden>
+              <h3>LIVE TIMING</h3>
+              <table><thead><tr><th scope="col">순위</th><th scope="col">선수</th><th scope="col">시간 차</th></tr></thead><tbody id="leaderboard-body"></tbody></table>
+            </aside>
+            <div id="minimap" aria-label="코스 미니맵"></div>
             <div id="interaction-prompt" role="status" hidden></div>
-            <div id="minimap" aria-label="게임 지도"></div>
+            <div id="countdown" class="countdown" aria-live="polite" hidden></div>
             <div class="hud-actions">
               <button type="button" data-action="map">지도</button>
-              <button type="button" data-action="phone">스마트폰</button>
+              <button type="button" data-action="phone">휴대폰</button>
+              <button type="button" data-action="camera">시점</button>
               <button type="button" data-action="pause">일시정지</button>
             </div>
           </div>
           <div id="touch-controls" class="touch-controls" aria-label="터치 조작" hidden>
-            <button type="button" data-input="left" aria-label="왼쪽">◀</button>
-            <button type="button" data-input="forward" aria-label="앞으로">▲</button>
-            <button type="button" data-input="right" aria-label="오른쪽">▶</button>
-            <button type="button" data-input="back" aria-label="뒤로">▼</button>
-            <button type="button" data-input="interact">대화</button>
-            <button type="button" data-input="boost">가속</button>
+            <div id="move-joystick" class="joystick" role="group" aria-label="이동 조이스틱">
+              <span id="joystick-knob" class="joystick-knob" aria-hidden="true"></span>
+              <button type="button" data-input="forward" aria-label="전진">↑</button>
+              <button type="button" data-input="back" aria-label="후진 또는 감속">↓</button>
+              <button type="button" data-input="left" aria-label="왼쪽">←</button>
+              <button type="button" data-input="right" aria-label="오른쪽">→</button>
+            </div>
+            <div id="ski-buttons" class="ski-buttons" aria-label="스키 기술" hidden>
+              <button type="button" class="round-button" data-input="v1-left">V1 L</button>
+              <button type="button" class="round-button" data-input="v1-right">V1 R</button>
+              <button type="button" class="round-button" data-input="v2">V2</button>
+              <button type="button" class="round-button" data-input="v2-alt">V2 ALT</button>
+              <button type="button" class="round-button" data-input="free">FREE</button>
+              <button type="button" class="round-button" data-input="dp">DP</button>
+              <button type="button" class="round-button" data-input="tuck">TUCK</button>
+              <button type="button" class="round-button" data-input="boost">SPRINT</button>
+              <button type="button" class="round-button" data-input="brake">BRAKE</button>
+            </div>
+            <button type="button" id="touch-interact" class="round-button" data-input="interact">대화</button>
           </div>
+          <section id="arcade-panel" class="arcade-panel" aria-labelledby="arcade-title" hidden>
+            <h2 id="arcade-title">타이밍 챌린지</h2>
+            <p>리듬 표시를 보고 타이밍 버튼을 누르세요.</p>
+            <div id="arcade-results" class="arcade-results" aria-label="다섯 라운드 결과">
+              <output data-round="1">—</output><output data-round="2">—</output>
+              <output data-round="3">—</output><output data-round="4">—</output><output data-round="5">—</output>
+            </div>
+            <div id="rhythm-track" class="rhythm-track" aria-hidden="true"><span id="rhythm-marker"></span></div>
+            <p id="arcade-status" role="status">준비</p>
+            <button type="button" data-action="arcade-input">타이밍</button>
+            <button type="button" data-action="arcade-next" disabled>다음</button>
+          </section>
         </div>
       </section>
-
+      <section id="screen-hub" class="screen" aria-labelledby="hub-title" hidden>
+        <h2 id="hub-title">커리어 허브</h2>
+        <nav id="hub-nav" class="hub-nav" aria-label="선수 생활 메뉴">
+          <button type="button" data-hub="career">선수 인생</button>
+          <button type="button" data-hub="season">시즌·일정</button>
+          <button type="button" data-hub="roster">선수 명단</button>
+          <button type="button" data-hub="equipment">장비·경기복</button>
+          <button type="button" data-hub="sponsors">스폰서</button>
+          <button type="button" data-hub="team">대표팀</button>
+          <button type="button" data-hub="staff">코칭스태프</button>
+          <button type="button" data-hub="life">자유생활</button>
+          <button type="button" data-hub="records">데이터센터</button>
+          <button type="button" data-hub="media">뉴스·중계</button>
+          <button type="button" data-hub="legacy">은퇴·명예의 전당</button>
+          <button type="button" data-hub="online">온라인</button>
+        </nav>
+        <div id="hub-content" class="panel"></div>
+        <button type="button" data-action="continue-world">오픈월드로 이동</button>
+        <button type="button" data-action="menu">메인 메뉴</button>
+      </section>
       <section id="screen-results" class="screen" aria-labelledby="results-title" hidden>
         <h2 id="results-title">경기 결과</h2>
         <div id="results-content"></div>
-        <button type="button" data-action="continue-world">선수 생활로 돌아가기</button>
+        <div class="result-actions">
+          <button type="button" data-action="continue-world">선수 생활로 돌아가기</button>
+          <button type="button" data-action="ceremony">시상식</button>
+          <button type="button" data-action="replay">리플레이</button>
+          <button type="button" data-action="records">상세 분석</button>
+        </div>
       </section>
     </main>
-
-    <footer class="footer"><span>BIATHLON WORLD PRO · 독립 팬 게임 프로젝트</span>
-      <span>공식 IBU 게임이 아닙니다.</span></footer>
+    <footer class="footer"><span>BIATHLON WORLD PRO · 독립 팬 게임 프로젝트</span><span>공식 IBU 게임이 아닙니다. 게임 내 기록 및 계약은 가상입니다.</span></footer>
   </div>
-
   <dialog id="game-dialog" aria-labelledby="dialog-title">
-    <header class="dialog-header">
-      <h2 id="dialog-title">게임 메뉴</h2>
-      <button type="button" data-action="close-dialog" aria-label="닫기">×</button>
-    </header>
+    <header class="dialog-header"><h2 id="dialog-title">게임 메뉴</h2><button type="button" data-action="close-dialog" aria-label="닫기">×</button></header>
     <div id="dialog-content"></div>
   </dialog>
-
   <div id="loading-overlay" class="loading-overlay" role="status" hidden>
     <strong>BIATHLON WORLD PRO</strong>
     <progress id="loading-progress" max="100" value="0">0%</progress>
     <p id="loading-message">게임을 준비하고 있습니다.</p>
   </div>
   <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
-
-  <template id="mode-card-template">
-    <article class="mode-card">
-      <button type="button" class="mode-card-button" data-action="select-mode" disabled>
-        <span class="mode-category"></span>
-        <strong class="mode-name"></strong>
-        <span class="mode-description"></span>
-        <span class="mode-availability"></span>
-      </button>
-    </article>
-  </template>
-
+  <script type="application/json" id="mode-catalog">
+    [
+      {"id":"my-career","name":"MyCAREER","category":"career","description":"나만의 선수 인생"},
+      {"id":"pro-career","name":"PRO CAREER","category":"career","description":"현역 선수의 새로운 커리어"},
+      {"id":"world-cup","name":"WORLD CUP","category":"competition","description":"월드컵 시즌"},
+      {"id":"ibu-cup","name":"IBU CUP","category":"competition","description":"IBU컵 시즌"},
+      {"id":"junior-cup","name":"JUNIOR CUP","category":"competition","description":"주니어 국제대회"},
+      {"id":"domestic","name":"DOMESTIC","category":"competition","description":"국내대회 및 대표 선발"},
+      {"id":"olympics","name":"OLYMPICS","category":"competition","description":"동계올림픽"},
+      {"id":"world-championship","name":"WORLD CHAMPIONSHIP","category":"competition","description":"세계선수권"},
+      {"id":"summer-biathlon","name":"SUMMER BIATHLON","category":"competition","description":"하계 대회"},
+      {"id":"legends","name":"LEGENDS","category":"career","description":"역대 선수 커리어"},
+      {"id":"era","name":"ERA MODE","category":"career","description":"시대별 커리어"},
+      {"id":"my-team","name":"MyTEAM","category":"profession","description":"선수단 구성"},
+      {"id":"my-nation","name":"MyNATION","category":"profession","description":"국가대표팀 운영"},
+      {"id":"my-coach","name":"MyCOACH","category":"profession","description":"지도자 커리어"},
+      {"id":"my-service","name":"MySERVICE","category":"profession","description":"서비스팀 운영"},
+      {"id":"my-analyst","name":"MyANALYST","category":"profession","description":"전력분석관"},
+      {"id":"my-academy","name":"MyACADEMY","category":"profession","description":"선수 육성센터"},
+      {"id":"my-media","name":"MyMEDIA","category":"profession","description":"기자 및 해설위원"},
+      {"id":"my-event","name":"MyEVENT","category":"profession","description":"대회 운영"},
+      {"id":"online-career","name":"ONLINE CAREER","category":"online","description":"친구 공동 커리어"},
+      {"id":"online-league","name":"ONLINE LEAGUE","category":"online","description":"온라인 리그"},
+      {"id":"play-now","name":"PLAY NOW","category":"competition","description":"즉시 경기"},
+      {"id":"free-life","name":"FREE LIFE","category":"sandbox","description":"자유생활"},
+      {"id":"course-maker","name":"COURSE MAKER","category":"sandbox","description":"코스 제작"},
+      {"id":"custom","name":"CUSTOM","category":"sandbox","description":"사용자 지정 대회"},
+      {"id":"training","name":"TRAINING","category":"sandbox","description":"게임 조작 연습"},
+      {"id":"broadcast","name":"BROADCAST","category":"sandbox","description":"중계 및 관전"},
+      {"id":"my-legacy","name":"MyLEGACY","category":"career","description":"은퇴 이후 커리어"}
+    ]
+  </script>
   <script type="module" src="./core/main.js"></script>
 </body>
 </html>
